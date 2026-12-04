@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swift-irrd-client-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS
+    # CHANGE: Keep the higher-cost macOS and iOS checks available for deliberate validation only.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Toolchain versions
+        run: |
+          swift --version
+          xcodebuild -version
+          swift format --version
+
+      - name: Resolve dependencies
+        run: swift package resolve
+
+      - name: Debug build
+        run: swift build --target IRRdClient
+
+      - name: Test
+        run: ./scripts/test.sh
+
+      - name: Release build
+        run: swift build -c release --target IRRdClient
+
+      - name: Build IRRdClient for the iOS 18 simulator
+        run: |
+          sdk_path="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          swift build \
+            --target IRRdClient \
+            --triple arm64-apple-ios18.0-simulator \
+            --sdk "${sdk_path}"
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    # swift:6.2.4-jammy multi-architecture manifest, resolved 2026-10-04.
+    container: >-
+      swift:6.2.4-jammy@sha256:af5d222ef7e25779bfc52b078c1e92b2e0c4e1ab29d24ace4533e25f8c3ec8c8
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      # CHANGE: Container steps do not inherit Checkout's host-level safe-directory setting.
+      - name: Trust checked-out workspace
+        run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Resolve dependencies
+        run: swift package resolve
+
+      - name: Verify AS-LAB fixture
+        if: matrix.arch == 'x86_64'
+        run: python3 Tests/Fixtures/AS-LAB/verify.py
+
+      - name: Strict format lint
+        if: matrix.arch == 'x86_64'
+        run: >-
+          swift format lint
+          --configuration .swift-format.json
+          --recursive
+          --strict
+          Package.swift Sources Tests
+
+      - name: Debug build
+        run: swift build --target IRRdClient
+
+      - name: Test
+        run: ./scripts/test.sh
+
+      - name: Release build
+        run: swift build -c release --target IRRdClient
