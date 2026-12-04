@@ -8,15 +8,18 @@ The package has no executable. The `IRRdClient` target does not build or link
 Argument Parser; SwiftPM resolves it for other targets declared by `swift-cidr`.
 The `asroutes` CLI is the first consumer of this library.
 
-## Use the local package
+## Add IRRdClient to a Swift package
 
-This is a local development package, not a tagged release. With
-`swift-irrd-client/` beside your app's package, add the following entries
-to your app's `Package.swift`:
+For the 0.1 release line, add the repository as a dependency and the
+`IRRdClient` product to your target. This example also uses types from
+`swift-cidr` directly:
 
 ```swift
 dependencies: [
-    .package(path: "../swift-irrd-client"),
+    .package(
+        url: "https://github.com/RouteObjects/swift-irrd-client.git",
+        .upToNextMinor(from: "0.1.0")
+    ),
     .package(
         url: "https://github.com/RouteObjects/swift-cidr.git",
         .upToNextMinor(from: "0.11.0")
@@ -36,6 +39,15 @@ targets: [
 The example below imports `CIDR`, so the manifest declares it directly.
 If your module only imports `IRRdClient`, it needs only the
 `swift-irrd-client` dependency and `IRRdClient` product.
+
+SwiftPM resolves the versioned example from a Git tag: the requirement
+accepts `0.1.x` updates but not `0.2.0`. To try an untagged checkout,
+replace **only** the `swift-irrd-client` URL declaration with
+`.package(path: "../swift-irrd-client")`; the product and import stay the same.
+
+Moving from the library bundled with `asroutes` 0.2.0? See the
+[0.1.0 release notes](Documentation/ReleaseNotes/0.1.0.md) for the import
+and configuration changes.
 
 ## Look up origin prefixes
 
