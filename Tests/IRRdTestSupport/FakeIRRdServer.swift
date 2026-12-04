@@ -101,6 +101,8 @@ package func withServer(_ behavior: FakeIRRdServerBehavior, _ body: (FakeIRRdSer
 package enum FakeIRRdServerBehavior: Sendable {
     case mixedCompactReplies
     case echoQueries
+    case membershipPayload(String)
+    case membershipStatus(String)
     case labOrigins
     case explicitSourcesAndThreeRoutes
     case explicitSourcesAndThreeIPv6Routes
@@ -249,6 +251,10 @@ private final class FakeIRRdServerHandler: ChannelInboundHandler, @unchecked Sen
             if let command = receivedRouteCommands.last {
                 write(Self.dataResponse(command), context: context)
             }
+        case .membershipPayload(let payload):
+            write(Self.dataResponse(payload), context: context)
+        case .membershipStatus(let status):
+            write(status + "\n", context: context)
         case .labOrigins:
             switch receivedRouteCommands.last {
             case "!gAS64496": write(Self.dataResponse("192.0.2.128/25 192.0.2.0/25"), context: context)
