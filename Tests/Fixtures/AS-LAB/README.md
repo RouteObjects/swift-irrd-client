@@ -25,9 +25,13 @@ line, final LF), not verbatim wire responses. The JSON is a fixture table, not
 a new CLI schema. For an `asroutes --json` comparison, select the requested
 family as `prefixes` for each ASN row.
 
-The origin-client tests compare typed results with `by-origin.json` using a
-scripted loopback server. This package owns the canonical AS-LAB corpus;
-consumer tests do not need access to its fixture bundle or fake server.
+The typed membership test uses a scripted loopback peer: it expects one
+`!iAS-LAB,1` query in source `LABA` and replies with out-of-order, repeated
+ASNs. The returned members are compared with [asns.txt](expected/asns.txt).
+This checks client behavior, not a real IRRd server's recursive expansion.
+The origin-client tests independently compare typed routes with `by-origin.json`.
+Both use this package's fixture; consumers do not need its resources or
+fake server.
 
 From the package root, check the dump against the oracles, including line
 endings, without any dependency downloads, credentials, database, or sockets:

@@ -2,8 +2,9 @@
 
 `IRRdClient` is a Swift library for querying IRRd over its compact TCP
 Whois protocol. Use `IRRdOriginRouteClient` to look up typed IPv4 or IPv6
-prefixes by origin ASN. Use `IRRdSessionClient` when you need compact
-query replies, for example to distinguish an empty answer from a missing set.
+prefixes by origin ASN, or `IRRdSessionClient` to inspect compact protocol
+replies directly. This development branch also includes `IRRdASSetClient`
+for looking up the ASNs in an AS-set.
 The package has no executable. The `IRRdClient` target does not build or link
 Argument Parser; SwiftPM resolves it for other targets declared by `swift-cidr`.
 The `asroutes` CLI is the first consumer of this library.
@@ -80,6 +81,39 @@ func isCovered<Family: IPAddressFamily>(
 }
 ```
 
+## Resolve AS-set membership
+
+`IRRdASSetClient` is available in this checkout, **not in the 0.1.0 tag**.
+It asks IRRd to expand one AS-set recursively and returns distinct
+`AutonomousSystemNumber` values in numeric order. Membership has no IP
+address family. To obtain prefixes, pass the members to the origin client:
+
+```swift
+import IRRdClient
+
+// Use a lab IRRd endpoint loaded with the AS-LAB fixture in source LABA.
+func labIPv4Routes(host: String, port: Int) async throws -> [ASOriginIPv4Routes] {
+    let config = IRRdSessionConfiguration(host: host, port: port, sources: ["LABA"])
+    let name = try ASSetName("AS-LAB")
+    let result = try await IRRdASSetClient(configuration: config).resolveASSet(name)
+    // AS-LAB: result.members contains AS64496 and AS64497, in that order.
+    return try await IRRdOriginRouteClient(configuration: config).ipv4Routes(for: result.members)
+}
+```
+
+The membership lookup sends one data query (`!iAS-LAB,1`); the server, not
+the Swift client, follows nested sets. The result records the normalized
+`name`, configured `host` and `port`, and effective ordered `selectedSources`.
+These describe the query, not the source or traversal path of each member.
+The origin lookup opens a separate session; together the calls are not an
+atomic database snapshot.
+
+`ASSetName` validates an AS-set operand before I/O; it does not verify that
+an object of that class exists on the server. An empty or not-found reply
+means *no visible members*. It does not distinguish a missing root from an
+empty expansion. A malformed member or exceeded limit fails the lookup
+without returning partial membership.
+
 ## Read compact replies
 
 ```swift
@@ -106,6 +140,12 @@ sources, a 10-second connect timeout, and a 30-second timeout per complete
 response. The payload limits are 32 MiB per response and 64 MiB per session.
 The limits count announced payload bytes, including the final LF. Provide an
 ordered `sources` list when source selection matters to the comparison.
+
+The membership client also defaults to 100,000 received ASN tokens and a
+60-second deadline for the entire lookup, including parsing and sorting.
+Repeated tokens count toward the limit even though each ASN appears only
+once in the result. Configure these with `maximumMemberTokens` and
+`operationTimeout` on `IRRdASSetClient`.
 
 Port 43 is plaintext and unauthenticated. An IRR route object records
 registered intent, not a route observed in live BGP. IRR databases change
