@@ -1,17 +1,18 @@
 # swift-irrd-client
 
 `IRRdClient` is a Swift library for querying IRRd over its compact TCP
-Whois protocol. Use `IRRdOriginRouteClient` to look up typed IPv4 or IPv6
-prefixes by origin ASN, or `IRRdSessionClient` to inspect compact protocol
-replies directly. This development branch also includes `IRRdASSetClient`
-for looking up the ASNs in an AS-set.
+Whois protocol. Use `IRRdASSetClient` to resolve an AS-set to member ASNs
+and `IRRdOriginRouteClient` to look up IPv4 or IPv6 route-object prefixes
+for those ASNs. Use either lookup independently, or pass the typed results
+from one to the other. For compact protocol replies, use `IRRdSessionClient`.
+
 The package has no executable. The `IRRdClient` target does not build or link
 Argument Parser; SwiftPM resolves it for other targets declared by `swift-cidr`.
 The `asroutes` CLI is the first consumer of this library.
 
 ## Add IRRdClient to a Swift package
 
-For the 0.1 release line, add the repository as a dependency and the
+For the 0.2 release line, add the repository as a dependency and the
 `IRRdClient` product to your target. This example also uses types from
 `swift-cidr` directly:
 
@@ -19,7 +20,7 @@ For the 0.1 release line, add the repository as a dependency and the
 dependencies: [
     .package(
         url: "https://github.com/RouteObjects/swift-irrd-client.git",
-        .upToNextMinor(from: "0.1.0")
+        .upToNextMinor(from: "0.2.0")
     ),
     .package(
         url: "https://github.com/RouteObjects/swift-cidr.git",
@@ -41,11 +42,13 @@ The example below imports `CIDR`, so the manifest declares it directly.
 If your module only imports `IRRdClient`, it needs only the
 `swift-irrd-client` dependency and `IRRdClient` product.
 
-SwiftPM resolves the versioned example from a Git tag: the requirement
-accepts `0.1.x` updates but not `0.2.0`. To try an untagged checkout,
+The versioned example requires the `0.2.0` Git tag (or a later `0.2.x`
+tag); it does not accept `0.3.0`. To try this code before tagging,
 replace **only** the `swift-irrd-client` URL declaration with
 `.package(path: "../swift-irrd-client")`; the product and import stay the same.
 
+Upgrading from `swift-irrd-client` 0.1.x? See the
+[0.2.0 release notes](Documentation/ReleaseNotes/0.2.0.md).
 Moving from the library bundled with `asroutes` 0.2.0? See the
 [0.1.0 release notes](Documentation/ReleaseNotes/0.1.0.md) for the import
 and configuration changes.
@@ -83,8 +86,8 @@ func isCovered<Family: IPAddressFamily>(
 
 ## Resolve AS-set membership
 
-`IRRdASSetClient` is available in this checkout, **not in the 0.1.0 tag**.
-It asks IRRd to expand one AS-set recursively and returns distinct
+`IRRdASSetClient`, new in 0.2.0, asks IRRd to expand one AS-set
+recursively and returns distinct
 `AutonomousSystemNumber` values in numeric order. Membership has no IP
 address family. To obtain prefixes, pass the members to the origin client:
 
@@ -160,7 +163,7 @@ targets of macOS 15 and iOS 18. Its development lockfile pins `swift-cidr`
 
 ```sh
 swift build --target IRRdClient
-swift test
+./scripts/test.sh
 python3 Tests/Fixtures/AS-LAB/verify.py
 ```
 
