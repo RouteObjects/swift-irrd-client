@@ -96,7 +96,7 @@ struct IRRdOriginRouteClientIntegrationTests {
     @Test("AS-LAB origin queries preserve ASN attribution and match the independent per-origin oracle")
     func labOriginsMatchFrozenExpectedResults() async throws {
         // CHANGE: Compare typed results to the independent per-origin oracle; raw stdout is a CLI contract.
-        let rows = try JSONDecoder().decode([FixtureOrigin].self, from: ASLabFixture.expected("by-origin.json"))
+        let rows = try JSONDecoder().decode([FixtureOrigin].self, from: LabFixture.asLab.expected("by-origin.json"))
         let asns = rows.map { AutonomousSystemNumber($0.asn) }
         try await withServer(.labOrigins) { server in
             let client = IRRdOriginRouteClient(

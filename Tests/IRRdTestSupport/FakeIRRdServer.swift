@@ -230,7 +230,8 @@ private final class FakeIRRdServerHandler: ChannelInboundHandler, @unchecked Sen
             write("C\n", context: context)
         // CHANGE: Origin and recursive set queries share the same framing and FIFO session.
         case let routeCommand
-        where routeCommand.hasPrefix("!gAS") || routeCommand.hasPrefix("!6AS") || routeCommand == "!iAS-LAB,1":
+        where routeCommand.hasPrefix("!gAS") || routeCommand.hasPrefix("!6AS")
+            || routeCommand == "!iAS-LAB,1" || routeCommand == "!iRS-LAB,1":
             routeReceived.signal()
             receivedRouteCommands.append(routeCommand)
             respondToRouteQueriesIfReady(context: context)

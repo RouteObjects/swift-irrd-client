@@ -77,65 +77,16 @@ public struct IRRdASSetClient: Sendable {
     /// No origin-prefix queries are performed and no partial answer is returned.
     /// - Throws: ``IRRdASSetClientError``, ``IRRdSessionError``, or `CancellationError`.
     public func resolveASSet(_ name: ASSetName) async throws -> ASSetResolution {
-        try Task.checkCancellation()
-        guard maximumMemberTokens >= 0 else {
-            throw IRRdSessionError.invalidConfiguration("maximum member tokens must not be negative")
-        }
-        guard operationTimeout.nioTimeAmount != nil else {
-            throw IRRdSessionError.invalidConfiguration("operation timeout must fit positive Int64 nanoseconds")
-        }
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: operationTimeout)
-        @Sendable func checkProgress() throws {
-            try Task.checkCancellation()
-            guard clock.now < deadline else { throw IRRdASSetClientError.operationTimedOut }
-        }
-
-        // CHANGE: A per-response timeout restarts at each handshake reply and cannot bound
-        // CPU work. Race one monotonic deadline against the whole session, then join both
-        // children so a timed-out or cancelled lookup never leaves a socket task behind.
-        do {
-            let result = try await withThrowingTaskGroup(of: ASSetResolution.self) { group in
-                group.addTask {
-                    try await query(name, checkProgress: checkProgress)
-                }
-                group.addTask {
-                    try await clock.sleep(until: deadline)
-                    throw IRRdASSetClientError.operationTimedOut
-                }
-                defer { group.cancelAll() }
-                guard let result = try await group.next() else { throw CancellationError() }
-                return result
-            }
-            try checkProgress()
-            return result
-        } catch {
-            // A closing channel can also report EOF when a parent cancels the lookup.
-            try Task.checkCancellation()
-            throw error
-        }
-    }
-
-    private func query(_ name: ASSetName, checkProgress: @Sendable () throws -> Void) async throws -> ASSetResolution {
-        try checkProgress()
-        let session = IRRdSessionClient(configuration: configuration, clientID: "irrresolve")
-        let batch = try await session.execute([.recursiveMembers(name.key)]) {
-            _, response -> [AutonomousSystemNumber] in
-            switch response {
-            case .success(let payload, _):
-                try ASSetMembers.parse(payload, maximumMemberTokens: maximumMemberTokens, checkProgress: checkProgress)
-            case .empty, .notFound: []
-            }
-        }
-        guard let members = batch.values.first else {
-            throw IRRdSessionError.protocolViolation("missing AS-set query response")
-        }
+        let query = IRRdSetQuery(
+            configuration: configuration, maximumMemberTokens: maximumMemberTokens, operationTimeout: operationTimeout)
+        let result = try await query.execute(
+            name.key, timeoutError: IRRdASSetClientError.operationTimedOut, parse: ASSetMembers.parse)
         return ASSetResolution(
             name: name,
-            members: members,
+            members: result.members,
             host: configuration.host.trimmingCharacters(in: .whitespacesAndNewlines),
             port: configuration.port,
-            selectedSources: batch.selectedSources
+            selectedSources: result.selectedSources
         )
     }
 }

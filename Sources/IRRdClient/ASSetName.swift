@@ -26,21 +26,7 @@ public struct ASSetName: Hashable, Sendable, CustomStringConvertible {
 
     /// Validates a root name before it can be submitted to an IRRd session.
     public init(_ text: String) throws {
-        // CHANGE: Share the command layer's ASCII, length, delimiter and case rules;
-        // only AS-set class and hierarchy rules belong in this stricter type.
-        guard let key = IRRdSetKey(text) else { throw IRRdASSetClientError.invalidName }
-        let components = key.value.split(separator: ":")
-        guard components.count <= 5 else { throw IRRdASSetClientError.invalidName }
-        var hasSet = false
-        for component in components {
-            if component.hasPrefix("AS-") {
-                guard component != "AS-ANY" else { throw IRRdASSetClientError.invalidName }
-                hasSet = true
-            } else if ASSetMembers.canonicalASN(component.utf8) == nil {
-                throw IRRdASSetClientError.invalidName
-            }
-        }
-        guard hasSet else { throw IRRdASSetClientError.invalidName }
+        guard let key = IRRdSetKey(text, setPrefix: "AS-") else { throw IRRdASSetClientError.invalidName }
         self.key = key
     }
 }

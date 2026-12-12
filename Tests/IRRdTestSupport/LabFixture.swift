@@ -13,11 +13,14 @@
 
 import Foundation
 
-package enum ASLabFixture {
-    // Keep the hand-written oracle independent of the scripted server replies.
-    package static func expected(_ filename: String) throws -> Data {
-        guard let directory = Bundle.module.url(forResource: "AS-LAB", withExtension: nil) else {
-            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: "AS-LAB"])
+// CHANGE: Both labs keep hand-written expectations separate from scripted replies.
+package enum LabFixture: String {
+    case asLab = "AS-LAB"
+    case rsLab = "RS-LAB"
+
+    package func expected(_ filename: String) throws -> Data {
+        guard let directory = Bundle.module.url(forResource: rawValue, withExtension: nil) else {
+            throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: rawValue])
         }
         return try Data(contentsOf: directory.appendingPathComponent("expected").appendingPathComponent(filename))
     }

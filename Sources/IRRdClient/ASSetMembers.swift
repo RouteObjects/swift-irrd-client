@@ -32,58 +32,19 @@ enum ASSetMembers {
         maximumMemberTokens: Int,
         checkProgress: () throws -> Void
     ) throws -> [AutonomousSystemNumber] {
-        try checkProgress()
-        let bytes = payload.utf8
         var members = Set<AutonomousSystemNumber>()
-        var tokenCount = 0
-        var cursor = bytes.startIndex
-
-        // CHANGE: Scan in place; split would allocate for every token before checking
-        // the work budget, even when every token represents the same ASN.
-        var work = 0
-        func checkpoint() throws {
-            work += 1
-            if work == 1024 {
-                work = 0
-                try checkProgress()
-            }
-        }
-        func isWhitespace(_ byte: UInt8) -> Bool {
-            byte == 32 || (9...13).contains(byte)
-        }
-        while cursor != bytes.endIndex {
-            if isWhitespace(bytes[cursor]) {
-                bytes.formIndex(after: &cursor)
-                try checkpoint()
-                continue
-            }
-            guard tokenCount < maximumMemberTokens else {
-                throw IRRdASSetClientError.memberLimitExceeded(limit: maximumMemberTokens)
-            }
-            tokenCount += 1
-            let start = cursor
-            var length = 0
-            while cursor != bytes.endIndex, !isWhitespace(bytes[cursor]) {
-                // No valid token is longer than AS plus ten decimal digits.
-                guard length < 12 else { throw IRRdASSetClientError.invalidMember(position: tokenCount) }
-                length += 1
-                bytes.formIndex(after: &cursor)
-                try checkpoint()
-            }
-            guard let member = canonicalASN(bytes[start..<cursor]) else {
-                throw IRRdASSetClientError.invalidMember(position: tokenCount)
-            }
+        try scanSetMembers(
+            payload,
+            maximumMemberTokens: maximumMemberTokens,
+            maximumTokenBytes: 12,  // AS plus at most ten decimal digits.
+            limitError: IRRdASSetClientError.memberLimitExceeded(limit: maximumMemberTokens),
+            invalidMember: IRRdASSetClientError.invalidMember(position:),
+            checkProgress: checkProgress
+        ) { token in
+            guard let member = canonicalASN(token) else { return false }
             members.insert(member)
+            return true
         }
-
-        // CHANGE: Large but valid replies can spend significant time sorting after the
-        // last network read. Use the same cancellation/deadline checks during this work.
-        try checkProgress()
-        let result = try members.sorted { lhs, rhs in
-            try checkpoint()
-            return lhs < rhs
-        }
-        try checkProgress()
-        return result
+        return try sortedSetMembers(members, checkProgress: checkProgress, by: <)
     }
 }

@@ -3,8 +3,9 @@
 `IRRdClient` is a Swift library for querying IRRd over its compact TCP
 Whois protocol. Use `IRRdASSetClient` to resolve an AS-set to member ASNs
 and `IRRdOriginRouteClient` to look up IPv4 or IPv6 route-object prefixes
-for those ASNs. Use either lookup independently, or pass the typed results
-from one to the other. For compact protocol replies, use `IRRdSessionClient`.
+for those ASNs. To match announcements against a route-set, use
+`IRRdRouteSetClient` (unreleased). For compact protocol replies, use
+`IRRdSessionClient`.
 
 The package has no executable. The `IRRdClient` target does not build or link
 Argument Parser; SwiftPM resolves it for other targets declared by `swift-cidr`.
@@ -117,6 +118,47 @@ means *no visible members*. It does not distinguish a missing root from an
 empty expansion. A malformed member or exceeded limit fails the lookup
 without returning partial membership.
 
+## Resolve route-set selectors (unreleased)
+
+Use the local path dependency above to try this API; it is not in 0.2.0.
+An AS-set yields ASNs. A route-set yields **which announcements match**,
+so there is no second origin lookup. One recursive query returns two typed
+arrays: `ipv4Selectors` contains `NetworkPrefixRange<V4>` values and
+`ipv6Selectors` contains `NetworkPrefixRange<V6>` values.
+
+```swift
+import CIDR
+import IRRdClient
+
+// Use a lab endpoint loaded with RS-LAB in source LABA.
+func matchesLab(_ announcement: IPv4Network, host: String, port: Int) async throws -> Bool {
+    let config = IRRdSessionConfiguration(host: host, port: port, sources: ["LABA"])
+    let client = IRRdRouteSetClient(configuration: config)
+    let result = try await client.resolveRouteSet(RouteSetName("RS-LAB"))
+    return result.ipv4Selectors.contains { $0.contains(announcement) }
+}
+```
+
+A bare CIDR matches only itself. The client accepts aligned CIDRs with
+`^+`, `^-`, `^n` and `^n-m`, preserving the base and inclusive length
+bounds without enumerating subnets. Each family is sorted numerically by
+base, base length, minimum and maximum. Only identical predicates collapse;
+overlapping selectors remain independent. In RS-LAB, `192.0.2.0/25^28`
+adds `192.0.2.16/28` but not `192.0.2.128/28`.
+
+`RouteSetName` accepts one to five colon-separated components with at least
+one `RS-` name and otherwise canonical AS numbers. It excludes `RS-ANY`.
+An unaligned base, invalid bound, host-length `^-`, or symbolic member
+in the reply fails the whole lookup, including the other family.
+
+[IRRd performs the recursion](https://irrd.readthedocs.io/en/stable/users/queries/whois/#irrd-style-queries)
+for `!iRS-LAB,1` and may expand AS members into prefixes. The client validates
+only the concrete terms it receives. The result records `name`, `host`,
+`port` and `selectedSources`, not individual membership paths or provenance.
+Empty and not-found replies mean no visible selectors. A server with
+`compatibility.ipv4_only_route_set_members` enabled can omit IPv6; an empty
+array does not establish that no IPv6 members exist.
+
 ## Read compact replies
 
 ```swift
@@ -144,11 +186,10 @@ response. The payload limits are 32 MiB per response and 64 MiB per session.
 The limits count announced payload bytes, including the final LF. Provide an
 ordered `sources` list when source selection matters to the comparison.
 
-The membership client also defaults to 100,000 received ASN tokens and a
-60-second deadline for the entire lookup, including parsing and sorting.
-Repeated tokens count toward the limit even though each ASN appears only
-once in the result. Configure these with `maximumMemberTokens` and
-`operationTimeout` on `IRRdASSetClient`.
+Both set clients default to 100,000 received member tokens and a 60-second
+deadline for the entire lookup, including parsing and sorting. Repeated tokens
+count before deduplication, with one budget across both route-set families.
+Configure these with `maximumMemberTokens` and `operationTimeout`.
 
 Port 43 is plaintext and unauthenticated. An IRR route object records
 registered intent, not a route observed in live BGP. IRR databases change
@@ -172,8 +213,9 @@ The regression suite uses a loopback peer rather than a live public IRR.
 The [AS-LAB fixture](Tests/Fixtures/AS-LAB/README.md) provides a reproducible
 set with nested membership and prefixes shared between origins.
 The [RS-LAB fixture](Tests/Fixtures/RS-LAB/README.md) records expected IPv4
-and IPv6 selectors and announcement matches for a nested route-set. This is
-an offline test reference, not a route-set lookup API.
+and IPv6 selectors and announcement matches for a nested route-set. The
+loopback test checks a scripted mixed reply against these independent
+expectations; it does not test a live server's expansion of the RPSL objects.
 
 ## License
 
