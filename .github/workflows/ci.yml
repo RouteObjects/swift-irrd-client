@@ -84,9 +84,11 @@ jobs:
       - name: Resolve dependencies
         run: swift package resolve
 
-      - name: Verify AS-LAB fixture
+      - name: Verify offline IRR fixtures
         if: matrix.arch == 'x86_64'
-        run: python3 Tests/Fixtures/AS-LAB/verify.py
+        run: |
+          python3 Tests/Fixtures/AS-LAB/verify.py
+          python3 Tests/Fixtures/RS-LAB/verify.py
 
       - name: Strict format lint
         if: matrix.arch == 'x86_64'

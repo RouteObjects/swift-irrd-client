@@ -165,11 +165,15 @@ targets of macOS 15 and iOS 18. Its development lockfile pins `swift-cidr`
 swift build --target IRRdClient
 ./scripts/test.sh
 python3 Tests/Fixtures/AS-LAB/verify.py
+python3 Tests/Fixtures/RS-LAB/verify.py
 ```
 
 The regression suite uses a loopback peer rather than a live public IRR.
 The [AS-LAB fixture](Tests/Fixtures/AS-LAB/README.md) provides a reproducible
 set with nested membership and prefixes shared between origins.
+The [RS-LAB fixture](Tests/Fixtures/RS-LAB/README.md) records expected IPv4
+and IPv6 selectors and announcement matches for a nested route-set. This is
+an offline test reference, not a route-set lookup API.
 
 ## License
 
