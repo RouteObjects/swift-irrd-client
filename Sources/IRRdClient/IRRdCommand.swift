@@ -34,6 +34,24 @@ public struct IRRdSetKey: Hashable, Sendable {
         else { return nil }
         self.value = text.uppercased()
     }
+
+    // CHANGE: Typed set names share a bounded hierarchy, but must contain a name
+    // of the requested class. Keep the public wire-key initializer class-neutral.
+    init?(_ text: String, setPrefix: String) {
+        self.init(text)
+        let components = value.split(separator: ":")
+        guard components.count <= 5 else { return nil }
+        var hasSet = false
+        for component in components {
+            if component.hasPrefix(setPrefix) {
+                guard component != setPrefix + "ANY" else { return nil }
+                hasSet = true
+            } else if ASSetMembers.canonicalASN(component.utf8) == nil {
+                return nil
+            }
+        }
+        guard hasSet else { return nil }
+    }
 }
 
 /// An IRRd data request. Control commands, raw command strings and arbitrary modifiers

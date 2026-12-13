@@ -21,7 +21,7 @@ import Testing
 struct ASSetMembershipIntegrationTests {
     @Test("AS-LAB uses one recursive query and matches the frozen membership oracle")
     func recursiveASLabMembership() async throws {
-        let oracle = try ASLabFixture.expected("asns.txt")
+        let oracle = try LabFixture.asLab.expected("asns.txt")
         // CHANGE: Script the wire reply independently; reading it from the oracle would hide ordering and duplicate bugs.
         try await withServer(.membershipPayload("AS64497 AS64496 AS64497")) { server in
             let name = try ASSetName("as-lab")

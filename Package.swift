@@ -42,7 +42,7 @@ let package = Package(
             path: "Tests",
             exclude: ["IRRdClientTests", "IRRdOriginRouteClientTests"],
             sources: ["IRRdTestSupport"],
-            resources: [.copy("Fixtures/AS-LAB")]
+            resources: [.copy("Fixtures/AS-LAB"), .copy("Fixtures/RS-LAB")]
         ),
         .testTarget(
             name: "IRRdClientTests",
