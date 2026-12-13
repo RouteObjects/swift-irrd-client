@@ -4,7 +4,7 @@
 Whois protocol. Use `IRRdASSetClient` to resolve an AS-set to member ASNs
 and `IRRdOriginRouteClient` to look up IPv4 or IPv6 route-object prefixes
 for those ASNs. To match announcements against a route-set, use
-`IRRdRouteSetClient` (unreleased). For compact protocol replies, use
+`IRRdRouteSetClient`. For compact protocol replies, use
 `IRRdSessionClient`.
 
 The package has no executable. The `IRRdClient` target does not build or link
@@ -13,7 +13,7 @@ The `asroutes` CLI is the first consumer of this library.
 
 ## Add IRRdClient to a Swift package
 
-For the 0.2 release line, add the repository as a dependency and the
+For the 0.3 release line, add the repository as a dependency and the
 `IRRdClient` product to your target. This example also uses types from
 `swift-cidr` directly:
 
@@ -21,7 +21,7 @@ For the 0.2 release line, add the repository as a dependency and the
 dependencies: [
     .package(
         url: "https://github.com/RouteObjects/swift-irrd-client.git",
-        .upToNextMinor(from: "0.2.0")
+        .upToNextMinor(from: "0.3.0")
     ),
     .package(
         url: "https://github.com/RouteObjects/swift-cidr.git",
@@ -43,12 +43,15 @@ The example below imports `CIDR`, so the manifest declares it directly.
 If your module only imports `IRRdClient`, it needs only the
 `swift-irrd-client` dependency and `IRRdClient` product.
 
-The versioned example requires the `0.2.0` Git tag (or a later `0.2.x`
-tag); it does not accept `0.3.0`. To try this code before tagging,
-replace **only** the `swift-irrd-client` URL declaration with
+The example requires a `0.3.x` Git tag and does not accept `0.4.0`.
+To try the library locally before tagging, replace **only** the
+`swift-irrd-client` URL declaration with
 `.package(path: "../swift-irrd-client")`; the product and import stay the same.
 
-Upgrading from `swift-irrd-client` 0.1.x? See the
+If you use `.upToNextMinor(from: "0.2.0")`, change the minimum to
+`"0.3.0"` to use route-sets. See the
+[0.3.0 release notes](Documentation/ReleaseNotes/0.3.0.md) for details.
+For the AS-set API introduced in 0.2.0, see the
 [0.2.0 release notes](Documentation/ReleaseNotes/0.2.0.md).
 Moving from the library bundled with `asroutes` 0.2.0? See the
 [0.1.0 release notes](Documentation/ReleaseNotes/0.1.0.md) for the import
@@ -118,12 +121,12 @@ means *no visible members*. It does not distinguish a missing root from an
 empty expansion. A malformed member or exceeded limit fails the lookup
 without returning partial membership.
 
-## Resolve route-set selectors (unreleased)
+## Resolve route-set selectors
 
-Use the local path dependency above to try this API; it is not in 0.2.0.
-An AS-set yields ASNs. A route-set yields **which announcements match**,
-so there is no second origin lookup. One recursive query returns two typed
-arrays: `ipv4Selectors` contains `NetworkPrefixRange<V4>` values and
+New in 0.3.0, `IRRdRouteSetClient.resolveRouteSet(_:)` tells you **which
+announcements match** without a separate origin lookup. It returns a
+`RouteSetResolution` with two arrays from one recursive query:
+`ipv4Selectors` contains `NetworkPrefixRange<V4>` values and
 `ipv6Selectors` contains `NetworkPrefixRange<V6>` values.
 
 ```swift
